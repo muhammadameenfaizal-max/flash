@@ -1,0 +1,1257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Flash: Ultimate Racer</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Custom styling to prevent pull-to-refresh and handle touch nicely -->
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #0f172a;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+        }
+        canvas {
+            display: block;
+            image-rendering: pixelated;
+        }
+        @keyframes pulse-gold {
+            0%, 100% { transform: scale(1); filter: drop-shadow(0 0 5px rgba(234, 179, 8, 0.5)); }
+            50% { transform: scale(1.05); filter: drop-shadow(0 0 15px rgba(234, 179, 8, 0.9)); }
+        }
+        .animate-pulse-gold {
+            animation: pulse-gold 2s infinite;
+        }
+    </style>
+</head>
+<body class="w-full h-screen flex items-center justify-center relative">
+
+    <!-- GAME CONTAINER -->
+    <div id="game-container" class="relative w-full max-w-md h-full md:h-[85vh] md:max-h-[850px] bg-slate-900 md:rounded-2xl md:shadow-2xl overflow-hidden flex flex-col border border-slate-800">
+        
+        <!-- AUDIO ON/OFF BUTTON (Top Right Overly) -->
+        <button id="mute-btn" class="absolute top-4 right-4 z-50 p-2 rounded-full bg-slate-800/80 hover:bg-slate-700 text-white border border-slate-700 transition">
+            <i data-lucide="volume-2" class="w-5 h-5" id="mute-icon"></i>
+        </button>
+
+        <!-- TITLE SCREEN / MAIN MENU -->
+        <div id="screen-menu" class="absolute inset-0 z-40 bg-gradient-to-b from-slate-900 via-red-950 to-slate-950 flex flex-col justify-between p-6">
+            
+            <!-- Confetti & Trophy Deco Background -->
+            <div class="absolute inset-0 opacity-10 pointer-events-none flex flex-wrap justify-around items-center">
+                <i data-lucide="trophy" class="w-32 h-32 text-yellow-500 animate-bounce"></i>
+                <i data-lucide="flag" class="w-24 h-24 text-white rotate-12"></i>
+                <i data-lucide="zap" class="w-28 h-28 text-yellow-400 -rotate-12"></i>
+            </div>
+
+            <!-- Header -->
+            <div class="text-center mt-6 z-10">
+                <span class="px-3 py-1 text-xs font-bold text-yellow-400 bg-yellow-500/10 border border-yellow-500/30 rounded-full tracking-wider uppercase">Inspired by Flash Wins the Race</span>
+                <h1 class="text-5xl font-black italic tracking-tighter text-white mt-3 drop-shadow-lg flex flex-col">
+                    <span class="text-red-500 text-6xl">FLASH</span>
+                    <span class="text-yellow-400 -mt-2">ULTIMATE RACER</span>
+                </h1>
+                <p class="text-xs text-slate-400 mt-2">Dodge traffic, collect nitro, and beat the rivals!</p>
+            </div>
+
+            <!-- Preview of the Legendary Car -->
+            <div class="flex justify-center items-center my-4 relative">
+                <div class="absolute w-48 h-12 bg-black/40 rounded-full blur-md bottom-0"></div>
+                <!-- Mini Canvas to draw the player car as a preview -->
+                <canvas id="car-preview-canvas" width="220" height="110" class="z-10 animate-pulse-gold"></canvas>
+            </div>
+
+            <!-- Selection Options & Play Buttons -->
+            <div class="space-y-4 z-10">
+                
+                <!-- Track Selection Grid -->
+                <div class="bg-slate-950/60 p-3 rounded-xl border border-slate-800">
+                    <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-2 text-center">Select Race Circuit</label>
+                    <div class="grid grid-cols-3 gap-2" id="track-selector">
+                        <button onclick="setTrack(0)" id="track-btn-0" class="py-2 px-1 text-xs font-bold rounded-lg border bg-red-600/20 border-red-500 text-red-400 flex flex-col items-center gap-1 transition">
+                            <i data-lucide="sun" class="w-4 h-4"></i>
+                            <span>Desert Road</span>
+                        </button>
+                        <button onclick="setTrack(1)" id="track-btn-1" class="py-2 px-1 text-xs font-bold rounded-lg border bg-slate-900 border-slate-800 text-slate-400 flex flex-col items-center gap-1 transition">
+                            <i data-lucide="moon" class="w-4 h-4"></i>
+                            <span>Neon City</span>
+                        </button>
+                        <button onclick="setTrack(2)" id="track-btn-2" class="py-2 px-1 text-xs font-bold rounded-lg border bg-slate-900 border-slate-800 text-slate-400 flex flex-col items-center gap-1 transition">
+                            <i data-lucide="crown" class="w-4 h-4"></i>
+                            <span>Pro Ring</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Action Button Grid -->
+                <div class="grid grid-cols-2 gap-3">
+                    <button id="btn-upgrade-menu" class="py-3.5 bg-slate-800 hover:bg-slate-700 active:bg-slate-900 border border-slate-700 text-white font-bold rounded-xl transition flex items-center justify-center gap-2">
+                        <i data-lucide="wrench" class="w-5 h-5 text-yellow-400"></i>
+                        <span>Garage</span>
+                    </button>
+                    <button id="btn-start-race" class="py-3.5 bg-red-600 hover:bg-red-500 active:bg-red-700 text-white font-black rounded-xl text-lg tracking-wider transition flex items-center justify-center gap-2 shadow-lg shadow-red-900/40">
+                        <i data-lucide="play" class="w-6 h-6"></i>
+                        <span>START RACE</span>
+                    </button>
+                </div>
+
+                <!-- Stats Footer -->
+                <div class="flex justify-between items-center text-xs text-slate-400 px-1 pt-1">
+                    <span class="flex items-center gap-1"><i data-lucide="coins" class="w-3.5 h-3.5 text-yellow-500"></i> Balance: <strong id="menu-coin-count" class="text-white">0</strong></span>
+                    <span class="flex items-center gap-1"><i data-lucide="trophy" class="w-3.5 h-3.5 text-yellow-500"></i> Highscore: <strong id="menu-highscore" class="text-white">0 km</strong></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- GARAGE / UPGRADE SCREEN -->
+        <div id="screen-garage" class="hidden absolute inset-0 z-40 bg-slate-950 flex flex-col justify-between p-6">
+            <div>
+                <button id="btn-garage-back" class="mb-4 py-1.5 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-semibold inline-flex items-center gap-1.5">
+                    <i data-lucide="arrow-left" class="w-4 h-4"></i> Back
+                </button>
+                <h2 class="text-2xl font-black text-white italic tracking-tight flex items-center gap-2">
+                    <i data-lucide="wrench" class="w-6 h-6 text-yellow-500"></i>
+                    <span>FLASH'S GARAGE</span>
+                </h2>
+                <p class="text-xs text-slate-400">Modify your custom red racer to outpace professional speed demons!</p>
+
+                <div class="mt-6 space-y-4">
+                    <!-- Stat 1: Top Speed -->
+                    <div class="bg-slate-900 p-3 rounded-xl border border-slate-800">
+                        <div class="flex justify-between items-center mb-1">
+                            <span class="text-sm font-bold text-slate-300 flex items-center gap-1">
+                                <i data-lucide="gauge" class="w-4 h-4 text-red-500"></i> Top Speed
+                            </span>
+                            <span class="text-xs font-mono text-slate-400" id="garage-speed-level">Lv 1/5</span>
+                        </div>
+                        <div class="w-full bg-slate-950 h-2 rounded-full overflow-hidden mb-3">
+                            <div id="garage-speed-bar" class="bg-red-500 h-full transition-all" style="width: 20%;"></div>
+                        </div>
+                        <button onclick="buyUpgrade('speed')" id="btn-upgrade-speed" class="w-full py-2 bg-yellow-500/10 hover:bg-yellow-500/20 active:bg-yellow-500/5 text-yellow-400 border border-yellow-500/30 text-xs font-black rounded-lg flex justify-between items-center px-4 transition">
+                            <span>Upgrade Engine</span>
+                            <span class="flex items-center gap-1"><i data-lucide="coins" class="w-3.5 h-3.5"></i> <span id="price-speed">150</span></span>
+                        </button>
+                    </div>
+
+                    <!-- Stat 2: Handling -->
+                    <div class="bg-slate-900 p-3 rounded-xl border border-slate-800">
+                        <div class="flex justify-between items-center mb-1">
+                            <span class="text-sm font-bold text-slate-300 flex items-center gap-1">
+                                <i data-lucide="shuffle" class="w-4 h-4 text-blue-400"></i> Steering Speed
+                            </span>
+                            <span class="text-xs font-mono text-slate-400" id="garage-steer-level">Lv 1/5</span>
+                        </div>
+                        <div class="w-full bg-slate-950 h-2 rounded-full overflow-hidden mb-3">
+                            <div id="garage-steer-bar" class="bg-blue-400 h-full transition-all" style="width: 20%;"></div>
+                        </div>
+                        <button onclick="buyUpgrade('steer')" id="btn-upgrade-steer" class="w-full py-2 bg-yellow-500/10 hover:bg-yellow-500/20 active:bg-yellow-500/5 text-yellow-400 border border-yellow-500/30 text-xs font-black rounded-lg flex justify-between items-center px-4 transition">
+                            <span>Upgrade Tires</span>
+                            <span class="flex items-center gap-1"><i data-lucide="coins" class="w-3.5 h-3.5"></i> <span id="price-steer">120</span></span>
+                        </button>
+                    </div>
+
+                    <!-- Stat 3: Blower Visual Upgrade -->
+                    <div class="bg-slate-900 p-3 rounded-xl border border-slate-800">
+                        <div class="flex justify-between items-center mb-1">
+                            <span class="text-sm font-bold text-slate-300 flex items-center gap-1">
+                                <i data-lucide="zap" class="w-4 h-4 text-yellow-400"></i> Supercharger Blower
+                            </span>
+                            <span class="text-xs font-mono text-slate-400" id="garage-blower-level">Standard</span>
+                        </div>
+                        <div class="text-xs text-slate-400 mb-2">Increases Nitro recovery speed by generating massive airflow!</div>
+                        <button onclick="buyUpgrade('blower')" id="btn-upgrade-blower" class="w-full py-2 bg-yellow-500/10 hover:bg-yellow-500/20 active:bg-yellow-500/5 text-yellow-400 border border-yellow-500/30 text-xs font-black rounded-lg flex justify-between items-center px-4 transition">
+                            <span id="label-blower">Unlock Big Chrome Blower</span>
+                            <span class="flex items-center gap-1"><i data-lucide="coins" class="w-3.5 h-3.5"></i> <span id="price-blower">400</span></span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Coin Balance Indicator -->
+            <div class="bg-slate-900 p-3 rounded-xl flex justify-between items-center border border-slate-800">
+                <span class="text-slate-400 text-xs font-bold uppercase tracking-wider">Your Balance</span>
+                <span class="text-yellow-400 font-extrabold text-xl flex items-center gap-1">
+                    <i data-lucide="coins" class="w-5 h-5"></i>
+                    <span id="garage-coin-count">0</span>
+                </span>
+            </div>
+        </div>
+
+        <!-- HUD: STATS / CONTROLS LAYER (DURING GAMEPLAY) -->
+        <div id="hud-gameplay" class="hidden absolute top-0 inset-x-0 z-30 p-4 pointer-events-none flex flex-col justify-between h-full">
+            
+            <!-- Top HUD: Speed, Position, Score -->
+            <div class="flex justify-between items-start w-full gap-2">
+                <!-- Speedometer -->
+                <div class="bg-slate-950/80 backdrop-blur border border-slate-800 p-2 rounded-xl flex flex-col items-center justify-center min-w-[70px]">
+                    <span class="text-[10px] text-slate-400 font-bold uppercase leading-none">Speed</span>
+                    <span class="text-lg font-black text-white italic tracking-tight" id="hud-speed">0 <span class="text-xs text-red-500">km/h</span></span>
+                </div>
+
+                <!-- Score / Distance -->
+                <div class="bg-slate-950/80 backdrop-blur border border-slate-800 p-2 rounded-xl flex flex-col items-center justify-center min-w-[80px]">
+                    <span class="text-[10px] text-slate-400 font-bold uppercase leading-none">Distance</span>
+                    <span class="text-lg font-black text-white italic tracking-tight" id="hud-distance">0m</span>
+                </div>
+
+                <!-- Opponents Defeated / Race Progress -->
+                <div class="bg-slate-950/80 backdrop-blur border border-slate-800 p-2 rounded-xl flex flex-col items-center justify-center min-w-[80px]">
+                    <span class="text-[10px] text-slate-400 font-bold uppercase leading-none">Opponents</span>
+                    <span class="text-lg font-black text-yellow-400 italic tracking-tight" id="hud-rank">12/12</span>
+                </div>
+            </div>
+
+            <!-- Center Alerts (Speed Up! Crash!) -->
+            <div id="alert-zone" class="w-full text-center py-2 transition-all duration-300 transform scale-0 flex justify-center items-center">
+                <span class="px-4 py-2 rounded-full bg-red-600 text-white font-extrabold text-sm tracking-wide shadow-lg border border-red-500 uppercase italic flex items-center gap-1.5" id="alert-text">
+                    CRASH! -20 KM/H
+                </span>
+            </div>
+
+            <!-- Bottom HUD Controls & Nitro Bar -->
+            <div class="w-full flex flex-col gap-3 pointer-events-auto">
+                
+                <!-- Nitro Status Gauge -->
+                <div class="w-full bg-slate-950/80 backdrop-blur border border-slate-800 p-2.5 rounded-xl flex items-center gap-3">
+                    <span class="text-[10px] text-yellow-400 font-black uppercase tracking-wider flex items-center gap-1"><i data-lucide="zap" class="w-3 h-3 fill-yellow-400"></i> NITRO</span>
+                    <div class="flex-1 bg-slate-900 h-3 rounded-full overflow-hidden border border-slate-800">
+                        <div id="hud-nitro-bar" class="h-full bg-gradient-to-r from-yellow-500 to-red-500 transition-all duration-75" style="width: 100%;"></div>
+                    </div>
+                </div>
+
+                <!-- MOBILE STEERING BUTTONS (Visible on touch screen or fallback desktop UI) -->
+                <div class="grid grid-cols-2 gap-4 w-full">
+                    <button id="ctrl-left" class="h-16 active:scale-95 bg-slate-900/90 hover:bg-slate-800/90 border border-slate-700/50 rounded-2xl flex items-center justify-center text-white font-black transition text-lg active:bg-slate-800 select-none shadow-lg">
+                        <i data-lucide="chevron-left" class="w-8 h-8"></i> STEER LEFT
+                    </button>
+                    <button id="ctrl-right" class="h-16 active:scale-95 bg-slate-900/90 hover:bg-slate-800/90 border border-slate-700/50 rounded-2xl flex items-center justify-center text-white font-black transition text-lg active:bg-slate-800 select-none shadow-lg">
+                        STEER RIGHT <i data-lucide="chevron-right" class="w-8 h-8"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- GAME OVER / TROPHY WIN SCREEN -->
+        <div id="screen-gameover" class="hidden absolute inset-0 z-40 bg-slate-950/95 flex flex-col justify-between p-6">
+            
+            <div class="text-center mt-8 space-y-4">
+                <!-- Dynamically populated icon / trophy header based on performance -->
+                <div class="flex justify-center flex-col items-center gap-2">
+                    <div id="gameover-trophy-container" class="relative">
+                        <i data-lucide="trophy" class="w-24 h-24 text-yellow-500 filter drop-shadow-[0_0_15px_rgba(234,179,8,0.7)] animate-bounce"></i>
+                        <span class="absolute -top-1 -right-1 flex h-4 w-4">
+                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-yellow-400 opacity-75"></span>
+                            <span class="relative inline-flex rounded-full h-4 w-4 bg-yellow-500"></span>
+                        </span>
+                    </div>
+                    <h2 class="text-4xl font-black text-white italic tracking-tighter" id="gameover-title">FLASH WINS THE RACE!</h2>
+                    <p class="text-slate-400 text-xs px-6" id="gameover-desc">You successfully crossed the chequered finish line, beating all other rivals to take the cup!</p>
+                </div>
+
+                <!-- Stats card -->
+                <div class="bg-slate-900 p-4 rounded-xl border border-slate-800 space-y-3 max-w-sm mx-auto">
+                    <div class="flex justify-between items-center text-sm">
+                        <span class="text-slate-400">Position Achieved:</span>
+                        <strong class="text-yellow-400 font-extrabold text-base" id="go-pos">1st Place</strong>
+                    </div>
+                    <div class="flex justify-between items-center text-sm border-t border-slate-800 pt-2">
+                        <span class="text-slate-400">Total Distance:</span>
+                        <strong class="text-white font-mono" id="go-distance">2,400 meters</strong>
+                    </div>
+                    <div class="flex justify-between items-center text-sm border-t border-slate-800 pt-2">
+                        <span class="text-slate-400">Coins Earned:</span>
+                        <strong class="text-yellow-400 font-extrabold flex items-center gap-1"><i data-lucide="coins" class="w-4 h-4"></i> +<span id="go-coins">150</span></strong>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action buttons -->
+            <div class="space-y-3">
+                <div class="grid grid-cols-2 gap-3">
+                    <button id="btn-go-garage" class="py-3 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-xl border border-slate-700 transition flex items-center justify-center gap-1.5">
+                        <i data-lucide="wrench" class="w-4 h-4"></i> Garage
+                    </button>
+                    <button id="btn-go-retry" class="py-3 bg-red-600 hover:bg-red-500 text-white font-bold rounded-xl transition flex items-center justify-center gap-1.5">
+                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Play Again
+                    </button>
+                </div>
+                <button id="btn-go-home" class="w-full py-3 bg-slate-950 text-slate-400 border border-slate-800 hover:text-white rounded-xl text-xs font-bold uppercase transition">
+                    Back to Main Menu
+                </button>
+            </div>
+        </div>
+
+        <!-- THE CANVAS -->
+        <canvas id="game-canvas" class="w-full h-full"></canvas>
+
+    </div>
+
+    <!-- WEB AUDIO HELPER (SYNTH RACING MUSIC AND SOUND FX) -->
+    <script>
+        // Web Audio Synthesizer Engine
+        class AudioSynth {
+            constructor() {
+                this.ctx = null;
+                this.isMuted = false;
+                this.engineOsc = null;
+                this.engineGain = null;
+            }
+
+            init() {
+                if (this.ctx) return;
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx) {
+                    this.ctx = new AudioCtx();
+                }
+            }
+
+            playTone(freq, type, duration, volume = 0.1) {
+                if (this.isMuted || !this.ctx) return;
+                try {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    gain.gain.setValueAtTime(volume, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + duration);
+                } catch (e) {}
+            }
+
+            startEngineSound() {
+                if (this.isMuted || !this.ctx || this.engineOsc) return;
+                try {
+                    this.engineOsc = this.ctx.createOscillator();
+                    this.engineGain = this.ctx.createGain();
+                    this.engineOsc.type = 'sawtooth';
+                    this.engineOsc.frequency.setValueAtTime(60, this.ctx.currentTime);
+                    this.engineGain.gain.setValueAtTime(0.02, this.ctx.currentTime);
+                    this.engineOsc.connect(this.engineGain);
+                    this.engineGain.connect(this.ctx.destination);
+                    this.engineOsc.start();
+                } catch (e) {}
+            }
+
+            updateEngineSound(speedRatio) {
+                if (!this.engineOsc || this.isMuted) return;
+                try {
+                    const pitch = 60 + (speedRatio * 180); // higher pitch as speed increases
+                    this.engineOsc.frequency.setValueAtTime(pitch, this.ctx.currentTime);
+                    this.engineGain.gain.setValueAtTime(0.01 + (speedRatio * 0.03), this.ctx.currentTime);
+                } catch (e) {}
+            }
+
+            stopEngineSound() {
+                if (this.engineOsc) {
+                    try {
+                        this.engineOsc.stop();
+                    } catch(e) {}
+                    this.engineOsc = null;
+                }
+            }
+
+            playCrash() {
+                this.playTone(120, 'triangle', 0.4, 0.3);
+                this.playTone(80, 'sawtooth', 0.3, 0.2);
+            }
+
+            playBoost() {
+                this.playTone(440, 'sine', 0.2, 0.15);
+                setTimeout(() => this.playTone(660, 'sine', 0.2, 0.15), 100);
+                setTimeout(() => this.playTone(880, 'sine', 0.3, 0.15), 200);
+            }
+
+            playCoin() {
+                this.playTone(987.77, 'sine', 0.08, 0.1);
+                setTimeout(() => this.playTone(1318.51, 'sine', 0.25, 0.1), 80);
+            }
+
+            playWinTheme() {
+                const notes = [261.63, 329.63, 392.00, 523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((freq, index) => {
+                    setTimeout(() => {
+                        this.playTone(freq, 'triangle', 0.3, 0.25);
+                    }, index * 120);
+                });
+            }
+        }
+
+        const audio = new AudioSynth();
+    </script>
+
+    <!-- CORE RACING ENGINE & GAME LOGIC -->
+    <script>
+        // Game UI State & Persistence
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'flash-racing-game';
+        
+        let coins = parseInt(localStorage.getItem(`${appId}_coins`)) || 300; // Gift starting balance to let them experience the garage early!
+        let highscore = parseInt(localStorage.getItem(`${appId}_highscore`)) || 0;
+        
+        // Upgrades State
+        let upgradeSpeed = parseInt(localStorage.getItem(`${appId}_up_speed`)) || 1;
+        let upgradeSteer = parseInt(localStorage.getItem(`${appId}_up_steer`)) || 1;
+        let upgradeBlower = parseInt(localStorage.getItem(`${appId}_up_blower`)) || 0; // 0 = standard, 1 = chrome custom blower
+
+        const upgradePrices = {
+            speed: [150, 250, 400, 600, 9999],
+            steer: [120, 200, 350, 500, 9999],
+            blower: 400
+        };
+
+        // UI Screens and Controls
+        const screenMenu = document.getElementById('screen-menu');
+        const screenGarage = document.getElementById('screen-garage');
+        const screenGameover = document.getElementById('screen-gameover');
+        const hudGameplay = document.getElementById('hud-gameplay');
+
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+
+        // Track Definitions
+        const tracks = [
+            { id: 0, name: "Desert Road", color: '#eab308', bg: '#fef08a', obstacles: 8, rivalsCount: 6 },
+            { id: 1, name: "Neon City", color: '#10b981', bg: '#020617', obstacles: 12, rivalsCount: 8 },
+            { id: 2, name: "Pro Ring", color: '#ef4444', bg: '#111827', obstacles: 15, rivalsCount: 12 }
+        ];
+        let currentTrackIdx = 0;
+
+        function setTrack(idx) {
+            currentTrackIdx = idx;
+            for (let i = 0; i < 3; i++) {
+                const btn = document.getElementById(`track-btn-${i}`);
+                if (i === idx) {
+                    btn.className = "py-2 px-1 text-xs font-bold rounded-lg border bg-red-600/20 border-red-500 text-red-400 flex flex-col items-center gap-1 transition";
+                } else {
+                    btn.className = "py-2 px-1 text-xs font-bold rounded-lg border bg-slate-900 border-slate-800 text-slate-400 flex flex-col items-center gap-1 transition";
+                }
+            }
+            audio.playTone(300, 'sine', 0.1);
+        }
+
+        // Initialize UI values
+        function updateUI() {
+            document.getElementById('menu-coin-count').innerText = coins;
+            document.getElementById('menu-highscore').innerText = (highscore / 1000).toFixed(1);
+            document.getElementById('garage-coin-count').innerText = coins;
+            
+            // Speed bars
+            document.getElementById('garage-speed-level').innerText = `Lv ${upgradeSpeed}/5`;
+            document.getElementById('garage-speed-bar').style.width = `${upgradeSpeed * 20}%`;
+            document.getElementById('price-speed').innerText = upgradePrices.speed[upgradeSpeed - 1] || 'MAX';
+
+            // Steer bars
+            document.getElementById('garage-steer-level').innerText = `Lv ${upgradeSteer}/5`;
+            document.getElementById('garage-steer-bar').style.width = `${upgradeSteer * 20}%`;
+            document.getElementById('price-steer').innerText = upgradePrices.steer[upgradeSteer - 1] || 'MAX';
+
+            // Blower visual
+            if (upgradeBlower === 1) {
+                document.getElementById('garage-blower-level').innerText = "V8 Chrome Blower";
+                document.getElementById('price-blower').innerText = "Owned";
+                document.getElementById('label-blower').innerText = "Blower Active";
+                document.getElementById('btn-upgrade-blower').disabled = true;
+            } else {
+                document.getElementById('garage-blower-level').innerText = "Standard";
+                document.getElementById('price-blower').innerText = upgradePrices.blower;
+            }
+        }
+
+        // Save progress helper
+        function saveProgress() {
+            localStorage.setItem(`${appId}_coins`, coins);
+            localStorage.setItem(`${appId}_up_speed`, upgradeSpeed);
+            localStorage.setItem(`${appId}_up_steer`, upgradeSteer);
+            localStorage.setItem(`${appId}_up_blower`, upgradeBlower);
+            localStorage.setItem(`${appId}_highscore`, highscore);
+            updateUI();
+        }
+
+        // Upgrade purchasing
+        function buyUpgrade(type) {
+            audio.init();
+            if (type === 'speed') {
+                const price = upgradePrices.speed[upgradeSpeed - 1];
+                if (coins >= price && upgradeSpeed < 5) {
+                    coins -= price;
+                    upgradeSpeed++;
+                    audio.playTone(523.25, 'triangle', 0.3, 0.15);
+                } else {
+                    audio.playTone(150, 'sawtooth', 0.15, 0.1);
+                }
+            } else if (type === 'steer') {
+                const price = upgradePrices.steer[upgradeSteer - 1];
+                if (coins >= price && upgradeSteer < 5) {
+                    coins -= price;
+                    upgradeSteer++;
+                    audio.playTone(523.25, 'triangle', 0.3, 0.15);
+                } else {
+                    audio.playTone(150, 'sawtooth', 0.15, 0.1);
+                }
+            } else if (type === 'blower') {
+                if (coins >= upgradePrices.blower && upgradeBlower === 0) {
+                    coins -= upgradePrices.blower;
+                    upgradeBlower = 1;
+                    audio.playTone(659.25, 'sine', 0.4, 0.2);
+                } else {
+                    audio.playTone(150, 'sawtooth', 0.15, 0.1);
+                }
+            }
+            saveProgress();
+            drawPreviewCar();
+        }
+
+        // Toggle Audio Setup
+        const muteBtn = document.getElementById('mute-btn');
+        const muteIcon = document.getElementById('mute-icon');
+        muteBtn.addEventListener('click', () => {
+            audio.init();
+            audio.isMuted = !audio.isMuted;
+            if (audio.isMuted) {
+                audio.stopEngineSound();
+                muteIcon.setAttribute('data-lucide', 'volume-x');
+            } else {
+                audio.startEngineSound();
+                muteIcon.setAttribute('data-lucide', 'volume-2');
+            }
+            lucide.createIcons();
+        });
+
+        // Navigation setup
+        document.getElementById('btn-upgrade-menu').addEventListener('click', () => {
+            audio.init();
+            audio.playTone(300, 'sine', 0.1);
+            screenMenu.classList.add('hidden');
+            screenGarage.classList.remove('hidden');
+        });
+
+        document.getElementById('btn-garage-back').addEventListener('click', () => {
+            audio.playTone(250, 'sine', 0.1);
+            screenGarage.classList.add('hidden');
+            screenMenu.classList.remove('hidden');
+        });
+
+        document.getElementById('btn-start-race').addEventListener('click', () => {
+            audio.init();
+            audio.playTone(500, 'sine', 0.1);
+            screenMenu.classList.add('hidden');
+            hudGameplay.classList.remove('hidden');
+            startGame();
+        });
+
+        document.getElementById('btn-go-garage').addEventListener('click', () => {
+            screenGameover.classList.add('hidden');
+            screenGarage.classList.remove('hidden');
+        });
+
+        document.getElementById('btn-go-retry').addEventListener('click', () => {
+            screenGameover.classList.add('hidden');
+            hudGameplay.classList.remove('hidden');
+            startGame();
+        });
+
+        document.getElementById('btn-go-home').addEventListener('click', () => {
+            screenGameover.classList.add('hidden');
+            screenMenu.classList.remove('hidden');
+        });
+
+        // Mobile Controls setup
+        let controlLeftActive = false;
+        let controlRightActive = false;
+
+        const leftBtn = document.getElementById('ctrl-left');
+        const rightBtn = document.getElementById('ctrl-right');
+
+        leftBtn.addEventListener('mousedown', () => controlLeftActive = true);
+        leftBtn.addEventListener('mouseup', () => controlLeftActive = false);
+        leftBtn.addEventListener('touchstart', (e) => { e.preventDefault(); controlLeftActive = true; });
+        leftBtn.addEventListener('touchend', (e) => { e.preventDefault(); controlLeftActive = false; });
+
+        rightBtn.addEventListener('mousedown', () => controlRightActive = true);
+        rightBtn.addEventListener('mouseup', () => controlRightActive = false);
+        rightBtn.addEventListener('touchstart', (e) => { e.preventDefault(); controlRightActive = true; });
+        rightBtn.addEventListener('touchend', (e) => { e.preventDefault(); controlRightActive = false; });
+
+        // Keyboard Controls Setup
+        let keys = {};
+        window.addEventListener('keydown', (e) => {
+            audio.init();
+            keys[e.key] = true;
+        });
+        window.addEventListener('keyup', (e) => {
+            keys[e.key] = false;
+        });
+
+        // Setup Window Resizing
+        function resizeCanvas() {
+            canvas.width = canvas.parentElement.clientWidth;
+            canvas.height = canvas.parentElement.clientHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // Canvas Rendering Helpers for Cars
+        function drawRacerCar(ctx, x, y, width, height, color, isPlayer = false) {
+            ctx.save();
+            ctx.translate(x, y);
+
+            // Car body shadow
+            ctx.fillStyle = 'rgba(0,0,0,0.3)';
+            ctx.fillRect(-width/2 + 2, -height/2 + 6, width, height, 4);
+
+            // Left/Right wheels
+            ctx.fillStyle = '#0f172a';
+            // Front tires
+            ctx.fillRect(-width/2 - 2, -height/3, 4, 10);
+            ctx.fillRect(width/2 - 2, -height/3, 4, 10);
+            // Rear tires
+            ctx.fillRect(-width/2 - 2, height/4, 4, 12);
+            ctx.fillRect(width/2 - 2, height/4, 4, 12);
+
+            // Main Chassis
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.moveTo(-width/2, height/2);
+            ctx.quadraticCurveTo(-width/2, -height/2, 0, -height/2);
+            ctx.quadraticCurveTo(width/2, -height/2, width/2, height/2);
+            ctx.closePath();
+            ctx.fill();
+
+            // Distinctive Yellow Racing Stripes (FLASH signature)
+            if (isPlayer) {
+                ctx.fillStyle = '#facc15'; // yellow-400
+                ctx.fillRect(-width/6, -height/2, width/10, height);
+                ctx.fillRect(width/6 - width/10, -height/2, width/10, height);
+            }
+
+            // Front Bumper / Grill
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(-width/2 + 2, -height/2, width - 4, 3);
+
+            // Windshield / Cabin Glass
+            ctx.fillStyle = '#38bdf8'; // light sky blue
+            ctx.beginPath();
+            ctx.moveTo(-width/3, -height/8);
+            ctx.quadraticCurveTo(0, -height/4, width/3, -height/8);
+            ctx.lineTo(width/4, height/6);
+            ctx.lineTo(-width/4, height/6);
+            ctx.closePath();
+            ctx.fill();
+
+            // Chrome Supercharger / Blower Engine Block (From uploaded image)
+            if (isPlayer) {
+                // If standard or upgraded custom blower
+                const blowerSize = upgradeBlower === 1 ? 1.4 : 1.0;
+                ctx.fillStyle = '#cbd5e1'; // Chrome light grey
+                ctx.fillRect(-width/4, -height/3, width/2, height/6);
+                
+                // Red air intakes inside the engine blower
+                ctx.fillStyle = '#dc2626';
+                ctx.fillRect(-width/4 + 2, -height/3 + 2, 4 * blowerSize, 4 * blowerSize);
+                ctx.fillRect(width/4 - 6, -height/3 + 2, 4 * blowerSize, 4 * blowerSize);
+
+                // Main blower block lines
+                ctx.fillStyle = '#64748b';
+                ctx.fillRect(-2, -height/3 - 1, 4, height/6 + 2);
+            }
+
+            // Rear spoiler (Wing)
+            ctx.fillStyle = '#94a3b8';
+            if (isPlayer) ctx.fillStyle = '#ef4444'; // Red spoiler for player
+            ctx.fillRect(-width/2 - 1, height/2 - 2, width + 2, 4);
+
+            // Tail lights
+            ctx.fillStyle = '#f43f5e'; // neon red
+            ctx.fillRect(-width/2 + 3, height/2 - 1, 4, 2);
+            ctx.fillRect(width/2 - 7, height/2 - 1, 4, 2);
+
+            ctx.restore();
+        }
+
+        // Draw Player Car Preview in Main Menu
+        const previewCanvas = document.getElementById('car-preview-canvas');
+        const pCtx = previewCanvas.getContext('2d');
+        function drawPreviewCar() {
+            pCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+            // Draw a high fidelity horizontal/angled preview of FLASH
+            pCtx.save();
+            pCtx.translate(previewCanvas.width/2, previewCanvas.height/2);
+            pCtx.rotate(0);
+            
+            // Draw under-glow
+            pCtx.fillStyle = 'rgba(239,68,68,0.4)';
+            pCtx.beginPath();
+            pCtx.arc(0, 10, 60, 0, Math.PI*2);
+            pCtx.fill();
+
+            // We can draw a beautiful top-down perspective
+            drawRacerCar(pCtx, 0, -5, 45, 90, '#ef4444', true);
+            pCtx.restore();
+        }
+
+        // Alert display logic
+        let alertTimeout;
+        function showAlert(text) {
+            const alertZone = document.getElementById('alert-zone');
+            const alertText = document.getElementById('alert-text');
+            alertText.innerText = text;
+            alertZone.classList.remove('scale-0');
+            alertZone.classList.add('scale-100');
+
+            clearTimeout(alertTimeout);
+            alertTimeout = setTimeout(() => {
+                alertZone.classList.remove('scale-100');
+                alertZone.classList.add('scale-0');
+            }, 1500);
+        }
+
+        // ==========================================
+        // GAME CLASS - MAIN RUNTIME LOOP
+        // ==========================================
+        class FlashRacingGame {
+            constructor() {
+                this.running = false;
+                this.distance = 0;
+                this.speed = 0;
+                
+                // Track configurations
+                this.roadWidth = 240;
+                this.lanes = 4;
+                
+                // Player Car Stats
+                this.playerX = canvas.width / 2; // Screen Centered relative position
+                this.playerTargetX = 0; // road alignment offset: range [-1, 1]
+                this.playerSpeed = 0;
+                this.targetSpeed = 0;
+
+                // Max specs based on upgrades
+                this.maxSpeed = 160 + (upgradeSpeed * 15); // Upgradable: max 235 km/h
+                this.steerPower = 0.04 + (upgradeSteer * 0.008); // Upgradable
+                
+                this.nitroAmount = 100;
+                this.isBoosting = false;
+
+                // Game Elements
+                this.opponents = [];
+                this.roadMarkingsY = 0;
+                this.sceneryY = 0;
+                this.collectibles = [];
+                this.obstacles = [];
+
+                // Track Progress Length
+                this.trackLength = 2200; // Finish line after 2.2km
+                this.rivalsBeaten = 0;
+                this.gameFinished = false;
+
+                // Particle Engine
+                this.particles = [];
+            }
+
+            init() {
+                this.running = true;
+                this.distance = 0;
+                this.speed = 0;
+                this.playerTargetX = 0; // Center
+                this.playerSpeed = 0;
+                this.gameFinished = false;
+                this.nitroAmount = 100;
+
+                // Set up local configs
+                const track = tracks[currentTrackIdx];
+                this.rivalsRemaining = track.rivalsCount;
+
+                // Generate AI Rival cars starting ahead
+                this.opponents = [];
+                for (let i = 0; i < track.rivalsCount; i++) {
+                    const roadLane = (i % 3) + 1; // Lanes 1, 2, 3
+                    const startDist = 300 + (i * 220); // Spaced ahead
+                    const rivalColors = ['#3b82f6', '#10b981', '#a855f7', '#f97316', '#eab308', '#ec4899'];
+                    this.opponents.push({
+                        id: i,
+                        lane: roadLane,
+                        xOffset: (roadLane - 2) * 55 + (Math.random() * 10 - 5),
+                        distance: startDist,
+                        speed: 100 + (Math.random() * 30) + (i * 5), // later ones are faster
+                        color: rivalColors[i % rivalColors.length],
+                        passed: false,
+                        name: `Racer #${track.rivalsCount - i}`
+                    });
+                }
+
+                // Collectibles and obstacles
+                this.collectibles = [];
+                this.obstacles = [];
+                
+                // Seed some early collectibles
+                for (let i = 0; i < 15; i++) {
+                    this.spawnCollectible(200 + (i * 180));
+                }
+
+                // Start Web Audio Synthesizer
+                audio.startEngineSound();
+            }
+
+            spawnCollectible(dist) {
+                const lane = Math.floor(Math.random() * 4);
+                const xOffset = (lane - 1.5) * 55;
+                const types = ['coin', 'coin', 'coin', 'nitro'];
+                const type = types[Math.floor(Math.random() * types.length)];
+                this.collectibles.push({
+                    xOffset: xOffset,
+                    distance: dist,
+                    type: type,
+                    collected: false
+                });
+            }
+
+            triggerCrash() {
+                audio.playCrash();
+                this.playerSpeed *= 0.4; // Lose speed instantly
+                showAlert("CRASHED! SPEED DECREASED");
+                this.spawnExplosion(0, canvas.height - 120);
+            }
+
+            spawnExplosion(offsetX, screenY) {
+                for (let i = 0; i < 15; i++) {
+                    this.particles.push({
+                        x: canvas.width / 2 + offsetX + (Math.random() * 20 - 10),
+                        y: screenY + (Math.random() * 20 - 10),
+                        vx: (Math.random() * 6 - 3),
+                        vy: (Math.random() * 6 - 3),
+                        life: 1.0,
+                        color: ['#f97316', '#ef4444', '#eab308'][Math.floor(Math.random() * 3)],
+                        size: Math.random() * 8 + 4
+                    });
+                }
+            }
+
+            spawnDriftSmoke() {
+                this.particles.push({
+                    x: canvas.width / 2 + (this.playerTargetX * (this.roadWidth * 0.7)) + (Math.random() * 10 - 5),
+                    y: canvas.height - 100,
+                    vx: -this.playerSpeed * 0.01 * (controlLeftActive ? -1 : 1),
+                    vy: Math.random() * 2 + 1,
+                    life: 0.5,
+                    color: 'rgba(255,255,255,0.4)',
+                    size: Math.random() * 6 + 6
+                });
+            }
+
+            finishRace() {
+                this.running = false;
+                audio.stopEngineSound();
+                audio.playWinTheme();
+
+                // Calculate final reward based on performance
+                let rank = 1;
+                this.opponents.forEach(opp => {
+                    if (opp.distance > this.distance) {
+                        rank++;
+                    }
+                });
+
+                // Calculate Coins earned
+                let rewardCoins = 50;
+                if (rank === 1) rewardCoins = 150;
+                else if (rank === 2) rewardCoins = 100;
+                else if (rank === 3) rewardCoins = 80;
+                
+                coins += rewardCoins;
+                
+                if (this.distance > highscore) {
+                    highscore = Math.floor(this.distance);
+                }
+
+                saveProgress();
+
+                // Update Victory Screen UI elements
+                document.getElementById('hud-gameplay').classList.add('hidden');
+                document.getElementById('screen-gameover').classList.remove('hidden');
+
+                const goTitle = document.getElementById('gameover-title');
+                const goDesc = document.getElementById('gameover-desc');
+                const goTrophy = document.getElementById('gameover-trophy-container');
+                const goPos = document.getElementById('go-pos');
+                const goDist = document.getElementById('go-distance');
+                const goCoins = document.getElementById('go-coins');
+
+                goDist.innerText = `${Math.floor(this.distance)} meters`;
+                goCoins.innerText = rewardCoins;
+                goPos.innerText = `${rank}${rank === 1 ? 'st' : rank === 2 ? 'nd' : rank === 3 ? 'rd' : 'th'} Place`;
+
+                if (rank === 1) {
+                    goTitle.innerText = "FLASH WINS THE RACE!";
+                    goDesc.innerText = "Fantastic driving! You took the lead in your custom FLASH supercar and lifted the Gold Trophy!";
+                    goTrophy.className = "relative scale-110";
+                } else {
+                    goTitle.innerText = "RACE COMPLETED";
+                    goDesc.innerText = `You finished in ${rank} position. Head to the Garage to upgrade FLASH and win next time!`;
+                    goTrophy.className = "relative grayscale brightness-75";
+                }
+            }
+
+            update(dt) {
+                if (!this.running) return;
+
+                // Handle Steering Inputs
+                if (keys['ArrowLeft'] || keys['a'] || controlLeftActive) {
+                    this.playerTargetX -= this.steerPower;
+                    if (this.playerSpeed > 40) this.spawnDriftSmoke();
+                }
+                if (keys['ArrowRight'] || keys['d'] || controlRightActive) {
+                    this.playerTargetX += this.steerPower;
+                    if (this.playerSpeed > 40) this.spawnDriftSmoke();
+                }
+
+                // Clamp player position on road (keep inside margins)
+                this.playerTargetX = Math.max(-1.1, Math.min(1.1, this.playerTargetX));
+
+                // Drive Forward & Speed logic
+                let targetMax = this.maxSpeed;
+                
+                // Nitro Boost logic
+                if ((keys['ArrowUp'] || keys['w'] || keys[' ']) && this.nitroAmount > 5) {
+                    this.isBoosting = true;
+                    targetMax *= 1.35; // Turbo boost top speed
+                    this.nitroAmount -= 0.6; // Consume fuel
+                    this.spawnDriftSmoke();
+                } else {
+                    this.isBoosting = false;
+                    // Blower air induction passively charges nitro faster!
+                    this.nitroAmount = Math.min(100, this.nitroAmount + (upgradeBlower === 1 ? 0.08 : 0.04));
+                }
+
+                // Accelerate smoothly
+                if (this.playerSpeed < targetMax) {
+                    this.playerSpeed += 2.2;
+                } else {
+                    this.playerSpeed -= 1.5;
+                }
+
+                // Keep speed sane
+                if (this.playerSpeed < 0) this.playerSpeed = 0;
+
+                // Update sound pitch
+                audio.updateEngineSound(this.playerSpeed / this.maxSpeed);
+
+                // Progress distance
+                const distanceDelta = (this.playerSpeed * dt * 0.277); // convert km/h to m/s scaled down
+                this.distance += distanceDelta;
+
+                // Loop track graphics
+                this.roadMarkingsY += (this.playerSpeed * 0.15);
+                this.sceneryY += (this.playerSpeed * 0.05);
+
+                // Update particles
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    const p = this.particles[i];
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.life -= 0.02;
+                    if (p.life <= 0) {
+                        this.particles.splice(i, 1);
+                    }
+                }
+
+                // Update Collectibles
+                this.collectibles.forEach(col => {
+                    const screenY = canvas.height - 120 - (col.distance - this.distance);
+                    
+                    // Collision check when collectible is aligned with player vertical space
+                    if (!col.collected && Math.abs(col.distance - this.distance) < 25) {
+                        const playerWorldX = this.playerTargetX * (this.roadWidth * 0.6);
+                        if (Math.abs(col.xOffset - playerWorldX) < 25) {
+                            col.collected = true;
+                            if (col.type === 'coin') {
+                                coins += 10;
+                                saveProgress();
+                                audio.playCoin();
+                                showAlert("+10 COINS");
+                            } else if (col.type === 'nitro') {
+                                this.nitroAmount = Math.min(100, this.nitroAmount + 35);
+                                audio.playBoost();
+                                showAlert("NITRO BOOST RECHARGED!");
+                            }
+                        }
+                    }
+                });
+
+                // Spawn more collectibles ahead of us randomly
+                if (Math.random() < 0.02) {
+                    this.spawnCollectible(this.distance + 400);
+                }
+
+                // Update AI Opponent Cars
+                this.rivalsRemaining = 0;
+                this.opponents.forEach(opp => {
+                    // Simulating rival moving forward
+                    opp.distance += (opp.speed * dt * 0.25);
+
+                    // Check if player passed them or they passed player
+                    if (opp.distance > this.distance) {
+                        this.rivalsRemaining++;
+                    }
+
+                    // Collision check with opponent racer
+                    const distDiff = Math.abs(opp.distance - this.distance);
+                    if (distDiff < 40) {
+                        const playerWorldX = this.playerTargetX * (this.roadWidth * 0.6);
+                        if (Math.abs(opp.xOffset - playerWorldX) < 28) {
+                            // Bounce back and penalize
+                            this.triggerCrash();
+                            
+                            // push opponent a bit away
+                            if (opp.xOffset < playerWorldX) {
+                                opp.xOffset -= 15;
+                                this.playerTargetX += 0.2;
+                            } else {
+                                opp.xOffset += 15;
+                                this.playerTargetX -= 0.2;
+                            }
+                        }
+                    }
+                });
+
+                // Finish line trigger check
+                if (this.distance >= this.trackLength && !this.gameFinished) {
+                    this.gameFinished = true;
+                    this.finishRace();
+                }
+
+                // Update HUD Elements
+                document.getElementById('hud-speed').innerHTML = `${Math.floor(this.playerSpeed)} <span class="text-xs text-red-500">km/h</span>`;
+                document.getElementById('hud-distance').innerText = `${Math.floor(this.distance)}m`;
+                document.getElementById('hud-rank').innerText = `${this.rivalsRemaining + 1}/${tracks[currentTrackIdx].rivalsCount + 1}`;
+                document.getElementById('hud-nitro-bar').style.width = `${this.nitroAmount}%`;
+            }
+
+            draw() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+                // Get theme/colors of current track
+                const track = tracks[currentTrackIdx];
+
+                // 1. Draw Sky Background / Parallax Scenery
+                ctx.fillStyle = track.bg;
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                // Side barrier decoration (e.g., Grass / Desert / Neon barrier)
+                ctx.fillStyle = currentTrackIdx === 0 ? '#b45309' : currentTrackIdx === 1 ? '#093325' : '#1e293b';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                // 2. Draw Main Road
+                const roadLeft = canvas.width / 2 - this.roadWidth / 2;
+                ctx.fillStyle = '#334155'; // Dark Asphalt grey
+                ctx.fillRect(roadLeft, 0, this.roadWidth, canvas.height);
+
+                // Chequered road borders (Left and Right edges)
+                const borderPatternLength = 40;
+                const totalBorders = Math.ceil(canvas.height / borderPatternLength) + 1;
+                const offset = this.roadMarkingsY % borderPatternLength;
+
+                for (let i = -1; i < totalBorders; i++) {
+                    const y = i * borderPatternLength + offset;
+                    ctx.fillStyle = (i % 2 === 0) ? '#ef4444' : '#f8fafc'; // Red and White chequered markers
+                    ctx.fillRect(roadLeft - 8, y, 8, borderPatternLength);
+                    ctx.fillRect(roadLeft + this.roadWidth, y, 8, borderPatternLength);
+                }
+
+                // White Road lane dividers
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+                ctx.lineWidth = 4;
+                ctx.setLineDash([20, 30]);
+                
+                // Draw 3 dividers for 4 lanes
+                for (let l = 1; l < this.lanes; l++) {
+                    const lx = roadLeft + (this.roadWidth / this.lanes) * l;
+                    ctx.beginPath();
+                    ctx.moveTo(lx, 0);
+                    ctx.lineTo(lx, canvas.height);
+                    ctx.stroke();
+                }
+                ctx.setLineDash([]); // reset
+
+                // 3. Draw Finish Line if close enough
+                const finishDistRemaining = this.trackLength - this.distance;
+                if (finishDistRemaining < 600) {
+                    const finishY = canvas.height - 120 - finishDistRemaining;
+                    
+                    // Chequered Finish line band
+                    ctx.fillStyle = '#000000';
+                    ctx.fillRect(roadLeft, finishY - 10, this.roadWidth, 20);
+                    
+                    ctx.fillStyle = '#ffffff';
+                    const sqSize = 10;
+                    for (let sx = roadLeft; sx < roadLeft + this.roadWidth; sx += sqSize * 2) {
+                        ctx.fillRect(sx, finishY - 10, sqSize, sqSize);
+                        ctx.fillRect(sx + sqSize, finishY, sqSize, sqSize);
+                    }
+
+                    // Sideline banners
+                    ctx.fillStyle = '#ef4444';
+                    ctx.fillRect(roadLeft - 40, finishY - 30, 30, 60);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = 'bold 10px sans-serif';
+                    ctx.fillText("GO!", roadLeft - 35, finishY + 5);
+
+                    ctx.fillStyle = '#ef4444';
+                    ctx.fillRect(roadLeft + this.roadWidth + 10, finishY - 30, 30, 60);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillText("GO!", roadLeft + this.roadWidth + 15, finishY + 5);
+                }
+
+                // 4. Draw Collectibles
+                this.collectibles.forEach(col => {
+                    const colY = canvas.height - 120 - (col.distance - this.distance);
+                    if (colY > -50 && colY < canvas.height + 50 && !col.collected) {
+                        const colX = canvas.width / 2 + col.xOffset;
+                        
+                        // Collectible shadow
+                        ctx.fillStyle = 'rgba(0,0,0,0.2)';
+                        ctx.beginPath();
+                        ctx.arc(colX, colY + 4, 10, 0, Math.PI * 2);
+                        ctx.fill();
+
+                        if (col.type === 'coin') {
+                            // Gold Coin
+                            ctx.fillStyle = '#fbbf24';
+                            ctx.strokeStyle = '#d97706';
+                            ctx.lineWidth = 2;
+                            ctx.beginPath();
+                            ctx.arc(colX, colY, 8, 0, Math.PI * 2);
+                            ctx.fill();
+                            ctx.stroke();
+                            
+                            // Coin interior detail
+                            ctx.fillStyle = '#f59e0b';
+                            ctx.font = 'bold 8px monospace';
+                            ctx.textAlign = 'center';
+                            ctx.textBaseline = 'middle';
+                            ctx.fillText("$", colX, colY);
+                        } else if (col.type === 'nitro') {
+                            // Nitro Canister
+                            ctx.fillStyle = '#06b6d4'; // neon blue
+                            ctx.strokeStyle = '#ffffff';
+                            ctx.lineWidth = 1;
+                            ctx.fillRect(colX - 6, colY - 10, 12, 16);
+                            ctx.strokeRect(colX - 6, colY - 10, 12, 16);
+                            
+                            // Red nozzle
+                            ctx.fillStyle = '#ef4444';
+                            ctx.fillRect(colX - 3, colY - 13, 6, 3);
+
+                            // Thunderbolt symbol
+                            ctx.fillStyle = '#ffffff';
+                            ctx.font = 'bold 8px sans-serif';
+                            ctx.fillText("N", colX - 3, colY + 3);
+                        }
+                    }
+                });
+
+                // 5. Draw Opponents
+                this.opponents.forEach(opp => {
+                    const oppY = canvas.height - 120 - (opp.distance - this.distance);
+                    // Draw if on screen
+                    if (oppY > -100 && oppY < canvas.height + 100) {
+                        const oppX = canvas.width / 2 + opp.xOffset;
+                        
+                        // Handle basic simulated lane changing AI behavior
+                        if (Math.random() < 0.005) {
+                            const changeDir = Math.random() < 0.5 ? -1 : 1;
+                            opp.xOffset += changeDir * 20;
+                            // lock within road boundaries
+                            opp.xOffset = Math.max(-this.roadWidth/2 + 25, Math.min(this.roadWidth/2 - 25, opp.xOffset));
+                        }
+
+                        // Draw the Rival Car
+                        drawRacerCar(ctx, oppX, oppY, 32, 60, opp.color, false);
+
+                        // Draw rival's name above
+                        ctx.fillStyle = '#ffffff';
+                        ctx.font = 'bold 9px sans-serif';
+                        ctx.textAlign = 'center';
+                        ctx.fillText(opp.name, oppX, oppY - 36);
+                    }
+                });
+
+                // 6. Draw Player Car (The custom FLASH racer)
+                const playerX = canvas.width / 2 + (this.playerTargetX * (this.roadWidth * 0.6));
+                const playerY = canvas.height - 120;
+                
+                // Keep player within screen margins
+                drawRacerCar(ctx, playerX, playerY, 36, 68, '#ef4444', true);
+
+                // Under-car thruster boost flame if nitro is on
+                if (this.isBoosting) {
+                    ctx.fillStyle = '#f97316';
+                    ctx.beginPath();
+                    ctx.moveTo(playerX - 10, playerY + 34);
+                    ctx.lineTo(playerX, playerY + 34 + Math.random() * 25 + 10);
+                    ctx.lineTo(playerX + 10, playerY + 34);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    ctx.fillStyle = '#facc15';
+                    ctx.beginPath();
+                    ctx.moveTo(playerX - 5, playerY + 34);
+                    ctx.lineTo(playerX, playerY + 34 + Math.random() * 15 + 5);
+                    ctx.lineTo(playerX + 5, playerY + 34);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+
+                // 7. Draw Particles (Smoke / Sparks / Confetti)
+                this.particles.forEach(p => {
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+            }
+        }
+
+        // Instantiating the global game controller
+        let activeGame = null;
+        let lastTime = 0;
+
+        function gameLoop(time) {
+            if (!activeGame || !activeGame.running) return;
+
+            // Cap delta time to prevent massive jumps during tab freezes
+            let dt = (time - lastTime) / 1000;
+            if (dt > 0.1) dt = 0.1;
+            lastTime = time;
+
+            activeGame.update(dt);
+            activeGame.draw();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        function startGame() {
+            activeGame = new FlashRacingGame();
+            activeGame.init();
+            lastTime = performance.now();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Setup early UI rendering on load
+        window.onload = function() {
+            lucide.createIcons();
+            updateUI();
+            drawPreviewCar();
+        };
+    </script>
+</body>
+</html>
